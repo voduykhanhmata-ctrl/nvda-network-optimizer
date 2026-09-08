@@ -14,15 +14,15 @@ def load_report_function(run_process):
 	helpers = [
 		node
 		for node in tree.body
-		if isinstance(node, ast.FunctionDef) and node.name in {"_trim_output", "_post_action_report"}
+		if isinstance(node, ast.FunctionDef) and node.name in {"_trimOutput", "_postActionReport"}
 	]
 	namespace = {
 		"_": lambda message: message,
-		"_run_process": run_process,
+		"_runProcess": run_process,
 		"PROVIDER_BY_ID": {"cloudflare": ("Cloudflare", ("1.1.1.1", "1.0.0.1"))},
 	}
 	exec(compile(ast.Module(body=helpers, type_ignores=[]), str(SOURCE_PATH), "exec"), namespace)
-	return namespace["_post_action_report"]
+	return namespace["_postActionReport"]
 
 
 class PostActionReportTests(unittest.TestCase):

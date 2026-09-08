@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright (C) 2026 Võ Duy Khánh
 """An accessible, deliberately conservative network utility for NVDA."""
@@ -52,12 +52,12 @@ DNS_PROVIDERS = (
 class Action:
 	"""A fixed, user-explainable operation. No command text comes from the user."""
 
-	def __init__(self, identifier, title, description, confirmation, needs_adapter=False):
+	def __init__(self, identifier, title, description, confirmation, needsAdapter=False):
 		self.identifier = identifier
 		self.title = title
 		self.description = description
 		self.confirmation = confirmation
-		self.needs_adapter = needs_adapter
+		self.needsAdapter = needsAdapter
 
 
 ACTIONS = (
@@ -180,7 +180,7 @@ class _ShellExecuteInfo(ctypes.Structure):
 	)
 
 
-def _run_process(argv, timeout=20):
+def _runProcess(argv, timeout=20):
 	"""Run a fixed command off the GUI thread and return its visible output."""
 	creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 	encoding = locale.getpreferredencoding(False) or "utf-8"
@@ -205,7 +205,7 @@ def _run_process(argv, timeout=20):
 		return -1, str(error)
 
 
-def _active_adapters(require_verified=False):
+def _activeAdapters(require_verified=False):
 	"""Read connected IPv4 interfaces with a static PowerShell expression."""
 	command = (
 		"@(" 
@@ -221,16 +221,16 @@ def _active_adapters(require_verified=False):
 		"} "
 		") | ConvertTo-Json -Compress"
 	)
-	code, output = _run_process(
+	code, output = _runProcess(
 		["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
 		timeout=12,
 	)
 	if code != 0:
-		return [] if require_verified else _active_adapters_from_netsh()
+		return [] if require_verified else _activeAdaptersFromNetsh()
 	try:
 		data = json.loads(output) if output else []
 	except ValueError:
-		return [] if require_verified else _active_adapters_from_netsh()
+		return [] if require_verified else _activeAdaptersFromNetsh()
 	if isinstance(data, dict):
 		data = [data]
 	interfaces = []
@@ -255,13 +255,13 @@ def _active_adapters(require_verified=False):
 	if require_verified:
 		interfaces = [interface for interface in interfaces if interface["has_default_route"]]
 	if not interfaces:
-		return [] if require_verified else _active_adapters_from_netsh()
+		return [] if require_verified else _activeAdaptersFromNetsh()
 	return sorted(interfaces, key=lambda interface: (not interface["has_default_route"], interface["alias"].lower()))
 
 
-def _active_adapters_from_netsh():
+def _activeAdaptersFromNetsh():
 	"""Fallback for systems where the NetTCPIP CIM provider is unavailable."""
-	code, output = _run_process(["netsh.exe", "interface", "ipv4", "show", "interfaces"], timeout=12)
+	code, output = _runProcess(["netsh.exe", "interface", "ipv4", "show", "interfaces"], timeout=12)
 	if code != 0:
 		return []
 	interfaces = []
@@ -275,7 +275,7 @@ def _active_adapters_from_netsh():
 		alias = match.group(3).strip()
 		if "loopback" in alias.lower() or state in ("disconnected", "disabled"):
 			continue
-		_dns_code, dns_output = _run_process(
+		_dns_code, dns_output = _runProcess(
 			["netsh.exe", "interface", "ipv4", "show", "dnsservers", "name={}".format(index)],
 			timeout=8,
 		)
@@ -293,14 +293,14 @@ def _active_adapters_from_netsh():
 	return interfaces
 
 
-def _adapter_label(adapter):
+def _adapterLabel(adapter):
 	parts = [adapter["alias"], _("IPv4: ") + (adapter["ipv4"] or _("unavailable"))]
 	if adapter["dns"]:
 		parts.append(_("Current DNS: ") + adapter["dns"])
 	return " — ".join(parts)
 
 
-def _configured_dns_providers():
+def _configuredDnsProviders():
 	"""Return only built-in DNS profiles explicitly enabled in NVDA Settings."""
 	settings = config.conf[CONFIG_SECTION]
 	if not settings["enableDnsAssistant"]:
@@ -312,7 +312,7 @@ def _configured_dns_providers():
 	)
 
 
-def _dns_benchmark_command(providers):
+def _dnsBenchmarkCommand(providers):
 	"""Build a probe from fixed built-in IP addresses; it accepts no user text."""
 	servers = ", ".join("'{}'".format(provider[2][0]) for provider in providers)
 	if not servers:
@@ -320,12 +320,12 @@ def _dns_benchmark_command(providers):
 	return DNS_BENCHMARK_COMMAND_TEMPLATE.replace("__SERVERS__", servers)
 
 
-def _measure_dns_providers(providers):
+def _measureDnsProviders(providers):
 	"""Measure selected fixed resolvers in one background PowerShell process."""
 	if not providers:
 		return []
-	code, output = _run_process(
-		["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _dns_benchmark_command(providers)],
+	code, output = _runProcess(
+		["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _dnsBenchmarkCommand(providers)],
 		timeout=35,
 	)
 	measurements = {}
@@ -347,13 +347,13 @@ def _measure_dns_providers(providers):
 	]
 
 
-def _trim_output(output, limit=2500):
+def _trimOutput(output, limit=2500):
 	if len(output) <= limit:
 		return output
 	return output[:limit] + "\n" + _("… (truncated)")
 
 
-def _elevated_script_for_action(action_id, provider_id=None, adapter=None):
+def _elevatedScriptForAction(action_id, provider_id=None, adapter=None):
 	"""Return a fixed PowerShell program for one allow-listed administrative task.
 
 	Only a parsed integer interface index and one of the three built-in DNS profiles
@@ -414,7 +414,7 @@ def _elevated_script_for_action(action_id, provider_id=None, adapter=None):
 	return prefix + body + suffix
 
 
-def _run_elevated_powershell(script):
+def _runElevatedPowershell(script):
 	"""Run in-memory fixed code under UAC and return (exit_code, launch_error)."""
 	encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
 	parameters = subprocess.list2cmdline(("-NoProfile", "-NonInteractive", "-EncodedCommand", encoded))
@@ -474,7 +474,7 @@ def _run_elevated_powershell(script):
 			ole32.CoUninitialize()
 
 
-def _post_action_report(action_id, provider_id, adapter, exit_code, launch_error):
+def _postActionReport(action_id, provider_id, adapter, exit_code, launch_error):
 	if launch_error == 1223:
 		return _("Administrator permission request was cancelled. The task was not run."), False
 	if launch_error == "timeout":
@@ -486,7 +486,7 @@ def _post_action_report(action_id, provider_id, adapter, exit_code, launch_error
 
 	if action_id == "applyDns":
 		provider_name, servers = PROVIDER_BY_ID[provider_id]
-		readback_code, output = _run_process(
+		readback_code, output = _runProcess(
 			["netsh.exe", "interface", "ipv4", "show", "dnsservers", "name={}".format(adapter["index"])],
 			timeout=12,
 		)
@@ -502,17 +502,17 @@ def _post_action_report(action_id, provider_id, adapter, exit_code, launch_error
 				request_summary,
 				"",
 				_("Windows completed the requested DNS task, but the current DNS configuration could not be verified (read-back code {}). Check the connection before making another change.").format(readback_code),
-				_trim_output(output),
+				_trimOutput(output),
 			)), None
 		return "\n".join((
 			_("DNS APPLICATION RESULT"),
 			request_summary,
 			"",
 			_("Configuration read back:"),
-			_trim_output(output),
+			_trimOutput(output),
 		)), True
 	if action_id == "restoreDhcpDns":
-		readback_code, output = _run_process(
+		readback_code, output = _runProcess(
 			["netsh.exe", "interface", "ipv4", "show", "dnsservers", "name={}".format(adapter["index"])],
 			timeout=12,
 		)
@@ -522,13 +522,13 @@ def _post_action_report(action_id, provider_id, adapter, exit_code, launch_error
 				request_summary,
 				"",
 				_("Windows completed the requested DNS task, but the current DNS configuration could not be verified (read-back code {}). Check the connection before making another change.").format(readback_code),
-				_trim_output(output),
+				_trimOutput(output),
 			)), None
 		return "\n".join((
 			request_summary,
 			"",
 			_("Configuration read back:"),
-			_trim_output(output),
+			_trimOutput(output),
 		)), True
 	if action_id == "winsockReset":
 		return _("Reset Winsock. Restart Windows before evaluating the result."), True
@@ -558,65 +558,65 @@ class NetworkOptimizerSettingsPanel(SettingsPanel):
 		intro.Wrap(650)
 		settingsSizer.Add(intro, 0, wx.ALL | wx.EXPAND, 10)
 
-		self._show_tools_menu = self._add_checkbox(
+		self._show_tools_menu = self._addCheckbox(
 			settingsSizer,
 			_("Show an add-on shortcut in NVDA's &Tools menu"),
 			"showToolsMenu",
 		)
 
 		settingsSizer.Add(wx.StaticText(self, label=_("DNS assistant")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
-		self._enable_dns_assistant = self._add_checkbox(
+		self._enable_dns_assistant = self._addCheckbox(
 			settingsSizer,
 			_("Enable the &DNS assistant: measure, recommend, change, and restore IPv4 DNS"),
 			"enableDnsAssistant",
 		)
-		self._dns_cloudflare = self._add_checkbox(
+		self._dns_cloudflare = self._addCheckbox(
 			settingsSizer,
 			_("Measure and allow &Cloudflare (1.1.1.1)"),
 			"dnsCloudflare",
 		)
-		self._dns_google = self._add_checkbox(
+		self._dns_google = self._addCheckbox(
 			settingsSizer,
 			_("Measure and allow &Google Public DNS (8.8.8.8)"),
 			"dnsGoogle",
 		)
-		self._dns_quad9 = self._add_checkbox(
+		self._dns_quad9 = self._addCheckbox(
 			settingsSizer,
 			_("Measure and allow &Quad9 (9.9.9.9, with security filtering)"),
 			"dnsQuad9",
 		)
 
 		settingsSizer.Add(wx.StaticText(self, label=_("Task groups")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
-		self._show_maintenance = self._add_checkbox(
+		self._show_maintenance = self._addCheckbox(
 			settingsSizer,
 			_("Show &maintenance: Flush DNS cache"),
 			"showMaintenance",
 		)
-		self._show_advanced = self._add_checkbox(
+		self._show_advanced = self._addCheckbox(
 			settingsSizer,
 			_("Show &advanced tasks: ARP cache, TCP Auto-Tuning, and proxy"),
 			"showAdvanced",
 		)
-		self._show_strong_repair = self._add_checkbox(
+		self._show_strong_repair = self._addCheckbox(
 			settingsSizer,
 			_("Show &strong repair: Reset Winsock (restart required)"),
 			"showStrongRepair",
 		)
 
 		self._dns_controls = (self._dns_cloudflare, self._dns_google, self._dns_quad9)
-		self._enable_dns_assistant.Bind(wx.EVT_CHECKBOX, self._on_dns_assistant_changed)
-		self._update_dns_controls()
+		self._enable_dns_assistant.Bind(wx.EVT_CHECKBOX, self._onDnsAssistantChanged)
+		self._updateDnsControls()
 
-	def _add_checkbox(self, sizer, label, key):
+	def _addCheckbox(self, sizer, label, key):
 		checkbox = wx.CheckBox(self, label=label)
 		checkbox.SetValue(bool(config.conf[CONFIG_SECTION][key]))
 		sizer.Add(checkbox, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.EXPAND, 10)
 		return checkbox
 
-	def _on_dns_assistant_changed(self, _event):
-		self._update_dns_controls()
+	def _onDnsAssistantChanged(self, _event):
+		self._updateDnsControls()
 
-	def _update_dns_controls(self):
+	def _updateDnsControls(self):
 		enabled = self._enable_dns_assistant.IsChecked()
 		for control in self._dns_controls:
 			control.Enable(enabled)
@@ -645,7 +645,7 @@ class NetworkOptimizerSettingsPanel(SettingsPanel):
 		settings["showStrongRepair"] = self._show_strong_repair.IsChecked()
 		plugin = type(self)._plugin
 		if plugin:
-			plugin.apply_preferences()
+			plugin.applyPreferences()
 
 
 class NetworkOptimizerDialog(wx.Dialog):
@@ -695,24 +695,24 @@ class NetworkOptimizerDialog(wx.Dialog):
 		self.SetMinSize((680, 520))
 		self.CentreOnScreen()
 
-		self._choice.Bind(wx.EVT_CHOICE, self._on_choice)
-		self._run_button.Bind(wx.EVT_BUTTON, self._on_run)
-		self._copy_button.Bind(wx.EVT_BUTTON, self._on_copy)
-		self._save_button.Bind(wx.EVT_BUTTON, self._on_save)
-		self._addon_settings_button.Bind(wx.EVT_BUTTON, self._on_addon_settings)
-		self._settings_button.Bind(wx.EVT_BUTTON, self._on_settings)
-		self._close_button.Bind(wx.EVT_BUTTON, self._on_close)
-		self.Bind(wx.EVT_CLOSE, self._on_close)
-		self._refresh_action_description()
+		self._choice.Bind(wx.EVT_CHOICE, self._onChoice)
+		self._run_button.Bind(wx.EVT_BUTTON, self._onRun)
+		self._copy_button.Bind(wx.EVT_BUTTON, self._onCopy)
+		self._save_button.Bind(wx.EVT_BUTTON, self._onSave)
+		self._addon_settings_button.Bind(wx.EVT_BUTTON, self._onAddonSettings)
+		self._settings_button.Bind(wx.EVT_BUTTON, self._onSettings)
+		self._close_button.Bind(wx.EVT_BUTTON, self._onClose)
+		self.Bind(wx.EVT_CLOSE, self._onClose)
+		self._refreshActionDescription()
 
-	def selected_action(self):
+	def selectedAction(self):
 		selection = self._choice.GetSelection()
 		if 0 <= selection < len(self._actions):
 			return self._actions[selection]
 		return None
 
-	def refresh_actions(self, actions):
-		current = self.selected_action()
+	def refreshActions(self, actions):
+		current = self.selectedAction()
 		current_id = current.identifier if current else None
 		self._actions = tuple(actions)
 		self._choice.Clear()
@@ -725,9 +725,9 @@ class NetworkOptimizerDialog(wx.Dialog):
 			)
 			self._choice.SetSelection(selection)
 		self._run_button.Enable(bool(self._actions))
-		self._refresh_action_description()
+		self._refreshActionDescription()
 
-	def set_busy(self, busy, status=None):
+	def setBusy(self, busy, status=None):
 		self._choice.Enable(not busy and bool(self._actions))
 		self._run_button.Enable(not busy and bool(self._actions))
 		self._copy_button.Enable(not busy)
@@ -737,32 +737,32 @@ class NetworkOptimizerDialog(wx.Dialog):
 		if status:
 			self._status.SetLabel(status)
 
-	def show_result(self, text, status=None):
+	def showResult(self, text, status=None):
 		self._result.SetValue(text)
 		if status:
 			self._status.SetLabel(status)
 
-	def append_result(self, text, status=None):
+	def appendResult(self, text, status=None):
 		previous = self._result.GetValue().rstrip()
 		self._result.SetValue((previous + "\n\n" if previous else "") + text)
 		if status:
 			self._status.SetLabel(status)
 
-	def _refresh_action_description(self):
-		action = self.selected_action()
+	def _refreshActionDescription(self):
+		action = self.selectedAction()
 		self._description.SetLabel(action.description if action else _("No tasks are currently shown."))
 		self._description.Wrap(620)
 		self.Layout()
 
-	def _on_choice(self, _event):
-		self._refresh_action_description()
+	def _onChoice(self, _event):
+		self._refreshActionDescription()
 
-	def _on_run(self, _event):
-		action = self.selected_action()
+	def _onRun(self, _event):
+		action = self.selectedAction()
 		if action:
-			self._plugin.run_action(action)
+			self._plugin.runAction(action)
 
-	def _on_copy(self, _event):
+	def _onCopy(self, _event):
 		text = self._result.GetValue()
 		if not text:
 			ui.message(_("No results to copy."))
@@ -776,7 +776,7 @@ class NetworkOptimizerDialog(wx.Dialog):
 		else:
 			ui.message(_("Cannot open the clipboard."))
 
-	def _on_save(self, _event):
+	def _onSave(self, _event):
 		text = self._result.GetValue()
 		if not text:
 			ui.message(_("No results to save."))
@@ -802,17 +802,17 @@ class NetworkOptimizerDialog(wx.Dialog):
 		else:
 			ui.message(_("Results saved."))
 
-	def _on_addon_settings(self, _event):
-		self._plugin.open_addon_settings()
+	def _onAddonSettings(self, _event):
+		self._plugin.openAddonSettings()
 
-	def _on_settings(self, _event):
+	def _onSettings(self, _event):
 		try:
 			os.startfile("ms-settings:network-status")
 		except OSError:
 			ui.message(_("Cannot open Windows network settings."))
 
-	def _on_close(self, _event):
-		self._plugin.dialog_closed(self)
+	def _onClose(self, _event):
+		self._plugin.dialogClosed(self)
 		self.Destroy()
 
 
@@ -828,7 +828,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		self._terminated = False
 		self._tools_menu = gui.mainFrame.sysTrayIcon.toolsMenu
 		self._menu_item = None
-		self.apply_preferences()
+		self.applyPreferences()
 
 	def terminate(self):
 		self._terminated = True
@@ -838,7 +838,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			except RuntimeError:
 				pass
 			self._dialog = None
-		self._remove_tools_menu_item()
+		self._removeToolsMenuItem()
 		try:
 			NVDASettingsDialog.categoryClasses.remove(NetworkOptimizerSettingsPanel)
 		except ValueError:
@@ -846,25 +846,25 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		NetworkOptimizerSettingsPanel._plugin = None
 		super().terminate()
 
-	def _install_tools_menu_item(self):
+	def _installToolsMenuItem(self):
 		if self._menu_item is not None:
 			return
 		self._menu_item = self._tools_menu.Append(wx.ID_ANY, _("&Network Optimizer and Diagnostics..."))
-		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self._on_menu, self._menu_item)
+		gui.mainFrame.sysTrayIcon.Bind(wx.EVT_MENU, self._onMenu, self._menu_item)
 
-	def _remove_tools_menu_item(self):
+	def _removeToolsMenuItem(self):
 		menu_item = self._menu_item
 		if menu_item is None:
 			return
 		self._menu_item = None
 		try:
-			gui.mainFrame.sysTrayIcon.Unbind(wx.EVT_MENU, handler=self._on_menu, id=menu_item.GetId())
+			gui.mainFrame.sysTrayIcon.Unbind(wx.EVT_MENU, handler=self._onMenu, id=menu_item.GetId())
 			self._tools_menu.Remove(menu_item)
 			menu_item.Destroy()
 		except (AttributeError, RuntimeError):
 			pass
 
-	def _available_actions(self):
+	def _availableActions(self):
 		"""Filter the fixed allow-list into a small, beginner-friendly action list."""
 		settings = config.conf[CONFIG_SECTION]
 		action_ids = ["diagnose"]
@@ -878,22 +878,22 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			action_ids.append("winsockReset")
 		return tuple(ACTION_BY_ID[action_id] for action_id in action_ids)
 
-	def apply_preferences(self):
+	def applyPreferences(self):
 		"""Reflect stored preferences immediately without performing any network change."""
 		if config.conf[CONFIG_SECTION]["showToolsMenu"]:
-			self._install_tools_menu_item()
+			self._installToolsMenuItem()
 		else:
-			self._remove_tools_menu_item()
-		dialog = self._active_dialog()
+			self._removeToolsMenuItem()
+		dialog = self._activeDialog()
 		if dialog:
-			dialog.refresh_actions(self._available_actions())
+			dialog.refreshActions(self._availableActions())
 
-	def open_addon_settings(self):
+	def openAddonSettings(self):
 		if self._terminated:
 			return
 		gui.mainFrame.popupSettingsDialog(NVDASettingsDialog, NetworkOptimizerSettingsPanel)
 
-	def _on_menu(self, _event):
+	def _onMenu(self, _event):
 		if self._dialog:
 			try:
 				self._dialog.Raise()
@@ -903,7 +903,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 				self._dialog = None
 		gui.mainFrame.prePopup()
 		try:
-			self._dialog = NetworkOptimizerDialog(gui.mainFrame, self, self._available_actions())
+			self._dialog = NetworkOptimizerDialog(gui.mainFrame, self, self._availableActions())
 			self._dialog.Show()
 		finally:
 			gui.mainFrame.postPopup()
@@ -914,7 +914,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	)
 	def script_openNetworkOptimizer(self, gesture):
 		"""Exposed in NVDA Input Gestures so users may choose their own shortcut."""
-		self._on_menu(None)
+		self._onMenu(None)
 
 	@scriptHandler.script(
 		description=_("Open Network Optimizer and Diagnostics settings"),
@@ -922,51 +922,51 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 	)
 	def script_openNetworkOptimizerSettings(self, gesture):
 		"""Exposed in NVDA Input Gestures for a direct Settings shortcut."""
-		self.open_addon_settings()
+		self.openAddonSettings()
 
-	def dialog_closed(self, dialog):
+	def dialogClosed(self, dialog):
 		if self._dialog is dialog:
 			self._dialog = None
 
-	def run_action(self, action):
-		if not action or action.identifier not in {item.identifier for item in self._available_actions()}:
+	def runAction(self, action):
+		if not action or action.identifier not in {item.identifier for item in self._availableActions()}:
 			ui.message(_("This task is hidden in the add-on settings."))
 			return
 		if action.identifier == "diagnose":
-			self._start_diagnostics()
+			self._startDiagnostics()
 		elif action.identifier == "fastDns":
-			self._start_fast_dns()
-		elif action.needs_adapter:
-			self._choose_adapter_then_confirm(action.identifier)
+			self._startFastDns()
+		elif action.needsAdapter:
+			self._chooseAdapterThenConfirm(action.identifier)
 		else:
-			self._confirm_and_start(action.identifier)
+			self._confirmAndStart(action.identifier)
 
-	def _active_dialog(self):
+	def _activeDialog(self):
 		return self._dialog if self._dialog and self._dialog.IsShown() else None
 
-	def _set_busy(self, busy, status=None):
-		dialog = self._active_dialog()
+	def _setBusy(self, busy, status=None):
+		dialog = self._activeDialog()
 		if dialog:
-			dialog.set_busy(busy, status)
+			dialog.setBusy(busy, status)
 
-	def _start_diagnostics(self):
-		providers = _configured_dns_providers()
-		self._set_busy(True, _("Checking the connection. Please wait..."))
+	def _startDiagnostics(self):
+		providers = _configuredDnsProviders()
+		self._setBusy(True, _("Checking the connection. Please wait..."))
 		ui.message(_("Checking the network."))
-		threading.Thread(target=self._diagnostics_worker, args=(providers,), daemon=True).start()
+		threading.Thread(target=self._diagnosticsWorker, args=(providers,), daemon=True).start()
 
-	def _diagnostics_worker(self, providers):
-		adapters = _active_adapters()
-		interface_code, interfaces = _run_process(["netsh.exe", "interface", "show", "interface"], timeout=12)
-		tcp_code, tcp = _run_process(["netsh.exe", "interface", "tcp", "show", "global"], timeout=12)
-		proxy_code, proxy = _run_process(["netsh.exe", "winhttp", "show", "proxy"], timeout=12)
-		dns_results = _measure_dns_providers(providers)
+	def _diagnosticsWorker(self, providers):
+		adapters = _activeAdapters()
+		interface_code, interfaces = _runProcess(["netsh.exe", "interface", "show", "interface"], timeout=12)
+		tcp_code, tcp = _runProcess(["netsh.exe", "interface", "tcp", "show", "global"], timeout=12)
+		proxy_code, proxy = _runProcess(["netsh.exe", "winhttp", "show", "proxy"], timeout=12)
+		dns_results = _measureDnsProviders(providers)
 
 		lines = [_("QUICK CHECK REPORT"), ""]
 		if adapters:
 			lines.append(_("Active IPv4 connections:"))
 			for adapter in adapters:
-				lines.append("- " + _adapter_label(adapter))
+				lines.append("- " + _adapterLabel(adapter))
 		else:
 			lines.append(_("Active connection: Could not determine."))
 		lines.append("")
@@ -979,34 +979,34 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 					lines.append("- {}: {} ({}/3)".format(name, _("{} ms").format(latency), successes))
 		else:
 			lines.append(_("DNS measurement: Turned off in add-on settings."))
-		lines.extend(("", _("Interface status:"), _trim_output(interfaces) if interface_code == 0 else _("Could not read: ") + interfaces))
-		lines.extend(("", _("Global TCP:"), _trim_output(tcp) if tcp_code == 0 else _("Could not read: ") + tcp))
-		lines.extend(("", _("WinHTTP proxy:"), _trim_output(proxy) if proxy_code == 0 else _("Could not read: ") + proxy))
-		wx.CallAfter(self._complete_diagnostics, "\n".join(lines))
+		lines.extend(("", _("Interface status:"), _trimOutput(interfaces) if interface_code == 0 else _("Could not read: ") + interfaces))
+		lines.extend(("", _("Global TCP:"), _trimOutput(tcp) if tcp_code == 0 else _("Could not read: ") + tcp))
+		lines.extend(("", _("WinHTTP proxy:"), _trimOutput(proxy) if proxy_code == 0 else _("Could not read: ") + proxy))
+		wx.CallAfter(self._completeDiagnostics, "\n".join(lines))
 
-	def _complete_diagnostics(self, report):
+	def _completeDiagnostics(self, report):
 		if self._terminated:
 			return
-		self._set_busy(False, _("Check complete."))
-		dialog = self._active_dialog()
+		self._setBusy(False, _("Check complete."))
+		dialog = self._activeDialog()
 		if dialog:
-			dialog.show_result(report, _("Check complete."))
+			dialog.showResult(report, _("Check complete."))
 		ui.message(_("Network check complete."))
 
-	def _start_fast_dns(self):
-		providers = _configured_dns_providers()
+	def _startFastDns(self):
+		providers = _configuredDnsProviders()
 		if not providers:
 			ui.message(_("DNS assistant is off or no DNS provider is selected. Open add-on settings to enable it."))
 			return
-		self._set_busy(True, _("Measuring DNS response. Please wait..."))
+		self._setBusy(True, _("Measuring DNS response. Please wait..."))
 		ui.message(_("Measuring DNS response."))
-		threading.Thread(target=self._fast_dns_worker, args=(providers,), daemon=True).start()
+		threading.Thread(target=self._fastDnsWorker, args=(providers,), daemon=True).start()
 
-	def _fast_dns_worker(self, providers):
-		results = _measure_dns_providers(providers)
-		wx.CallAfter(self._complete_fast_dns, results)
+	def _fastDnsWorker(self, providers):
+		results = _measureDnsProviders(providers)
+		wx.CallAfter(self._completeFastDns, results)
 
-	def _complete_fast_dns(self, results):
+	def _completeFastDns(self, results):
 		if self._terminated:
 			return
 		lines = [_("DNS MEASUREMENT RESULTS"), ""]
@@ -1017,11 +1017,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			else:
 				lines.append("- {} ({}): {} ({}/3)".format(name, servers[0], _("{} ms").format(latency), successes))
 				available.append((successes, latency, identifier, name, servers))
-		dialog = self._active_dialog()
+		dialog = self._activeDialog()
 		if not available:
-			self._set_busy(False, _("No DNS providers responded."))
+			self._setBusy(False, _("No DNS providers responded."))
 			if dialog:
-				dialog.show_result("\n".join(lines), _("No DNS providers responded."))
+				dialog.showResult("\n".join(lines), _("No DNS providers responded."))
 			ui.message(_("No public DNS providers responded."))
 			return
 
@@ -1029,37 +1029,37 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		available.sort(key=lambda item: (-item[0], item[1]))
 		_successes, _latency, provider_id, provider_name, servers = available[0]
 		lines.extend(("", _("Recommendation: {} ({} and {}).").format(provider_name, servers[0], servers[1]), _("You still need to choose a connection and confirm before DNS is changed.")))
-		if provider_id not in {provider[0] for provider in _configured_dns_providers()}:
+		if provider_id not in {provider[0] for provider in _configuredDnsProviders()}:
 			status = _("The DNS assistant was turned off while measuring.")
-			self._set_busy(False, status)
+			self._setBusy(False, status)
 			if dialog:
-				dialog.show_result("\n".join(lines), status)
+				dialog.showResult("\n".join(lines), status)
 			ui.message(status)
 			return
 		if dialog:
-			dialog.show_result("\n".join(lines), _("DNS recommendation is ready."))
+			dialog.showResult("\n".join(lines), _("DNS recommendation is ready."))
 		ui.message(_("Found a recommended DNS."))
-		self._choose_adapter_then_confirm("applyDns", provider_id)
+		self._chooseAdapterThenConfirm("applyDns", provider_id)
 
-	def _choose_adapter_then_confirm(self, action_id, provider_id=None):
-		self._set_busy(True, _("Finding active connections..."))
-		threading.Thread(target=self._adapter_worker, args=(action_id, provider_id), daemon=True).start()
+	def _chooseAdapterThenConfirm(self, action_id, provider_id=None):
+		self._setBusy(True, _("Finding active connections..."))
+		threading.Thread(target=self._adapterWorker, args=(action_id, provider_id), daemon=True).start()
 
-	def _adapter_worker(self, action_id, provider_id):
-		wx.CallAfter(self._finish_choose_adapter, action_id, provider_id, _active_adapters(require_verified=True))
+	def _adapterWorker(self, action_id, provider_id):
+		wx.CallAfter(self._finishChooseAdapter, action_id, provider_id, _activeAdapters(require_verified=True))
 
-	def _finish_choose_adapter(self, action_id, provider_id, adapters):
+	def _finishChooseAdapter(self, action_id, provider_id, adapters):
 		if self._terminated:
 			return
-		self._set_busy(False, _("Ready."))
+		self._setBusy(False, _("Ready."))
 		if not adapters:
 			ui.message(_("Could not find an active network connection."))
 			return
 		adapter = adapters[0]
 		if len(adapters) > 1:
-			labels = [_adapter_label(item) for item in adapters]
+			labels = [_adapterLabel(item) for item in adapters]
 			chooser = wx.SingleChoiceDialog(
-				self._active_dialog() or gui.mainFrame,
+				self._activeDialog() or gui.mainFrame,
 				_("Choose the connection that will receive the IPv4 DNS configuration. Do not choose a VPN unless you are sure."),
 				_("Choose network connection"),
 				labels,
@@ -1072,12 +1072,12 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			finally:
 				chooser.Destroy()
 				gui.mainFrame.postPopup()
-		self._confirm_and_start(action_id, provider_id=provider_id, adapter=adapter)
+		self._confirmAndStart(action_id, provider_id=provider_id, adapter=adapter)
 
-	def _confirm_and_start(self, action_id, provider_id=None, adapter=None):
-		available_ids = {action.identifier for action in self._available_actions()}
+	def _confirmAndStart(self, action_id, provider_id=None, adapter=None):
+		available_ids = {action.identifier for action in self._availableActions()}
 		if action_id == "applyDns":
-			if "fastDns" not in available_ids or provider_id not in {provider[0] for provider in _configured_dns_providers()}:
+			if "fastDns" not in available_ids or provider_id not in {provider[0] for provider in _configuredDnsProviders()}:
 				ui.message(_("The DNS assistant is turned off in the add-on settings."))
 				return
 		elif action_id not in available_ids:
@@ -1103,7 +1103,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			message = _("The manually configured IPv4 DNS for connection '{adapter}' will be replaced with automatic DNS from DHCP. Current DNS: {currentDns}. Windows will request administrator permission. Continue?").format(adapter=adapter["alias"], currentDns=adapter["dns"] or _("unknown"))
 
 		dialog = wx.MessageDialog(
-			self._active_dialog() or gui.mainFrame,
+			self._activeDialog() or gui.mainFrame,
 			message,
 			action.title,
 			style=wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
@@ -1115,34 +1115,34 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			dialog.Destroy()
 			gui.mainFrame.postPopup()
 		if confirmed:
-			self._launch_elevated_action(action_id, provider_id, adapter)
+			self._launchElevatedAction(action_id, provider_id, adapter)
 		else:
 			ui.message(_("Cancelled."))
 
-	def _launch_elevated_action(self, action_id, provider_id=None, adapter=None):
+	def _launchElevatedAction(self, action_id, provider_id=None, adapter=None):
 		try:
-			script = _elevated_script_for_action(action_id, provider_id, adapter)
+			script = _elevatedScriptForAction(action_id, provider_id, adapter)
 		except (KeyError, TypeError, ValueError):
 			ui.message(_("Task information is invalid; the task was not run."))
 			return
-		self._set_busy(True, _("Windows will request administrator permission. Waiting for completion..."))
+		self._setBusy(True, _("Windows will request administrator permission. Waiting for completion..."))
 		ui.message(_("Windows will request administrator permission. Running the task."))
 		threading.Thread(
-			target=self._elevated_action_worker,
+			target=self._elevatedActionWorker,
 			args=(action_id, provider_id, adapter, script),
 			daemon=True,
 		).start()
 
-	def _elevated_action_worker(self, action_id, provider_id, adapter, script):
+	def _elevatedActionWorker(self, action_id, provider_id, adapter, script):
 		try:
-			exit_code, launch_error = _run_elevated_powershell(script)
-			report, succeeded = _post_action_report(action_id, provider_id, adapter, exit_code, launch_error)
+			exit_code, launch_error = _runElevatedPowershell(script)
+			report, succeeded = _postActionReport(action_id, provider_id, adapter, exit_code, launch_error)
 		except Exception as error:
 			report = _("Could not verify the task result: {}.").format(error)
 			succeeded = False
-		wx.CallAfter(self._finish_elevated_action, action_id, report, succeeded)
+		wx.CallAfter(self._finishElevatedAction, action_id, report, succeeded)
 
-	def _finish_elevated_action(self, action_id, report, succeeded):
+	def _finishElevatedAction(self, action_id, report, succeeded):
 		if self._terminated:
 			return
 		if succeeded is True:
@@ -1151,11 +1151,11 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			status = _("Task ran, but the result could not be verified.")
 		else:
 			status = _("Task did not complete.")
-		self._set_busy(False, status)
-		dialog = self._active_dialog()
+		self._setBusy(False, status)
+		dialog = self._activeDialog()
 		if dialog:
 			if action_id == "applyDns":
-				dialog.append_result(report, status)
+				dialog.appendResult(report, status)
 			else:
-				dialog.show_result(report, status)
+				dialog.showResult(report, status)
 		ui.message(status)
