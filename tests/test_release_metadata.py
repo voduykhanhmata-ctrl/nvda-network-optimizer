@@ -17,7 +17,8 @@ class ReleaseMetadataTests(unittest.TestCase):
 		parser.read_string("[addon]\n" + manifest)
 		self.assertEqual("networkOptimizer", parser["addon"]["name"])
 		self.assertEqual('"Võ Duy Khánh"', parser["addon"]["author"])
-		self.assertEqual("1.3.3", parser["addon"]["version"])
+		self.assertEqual("1.4.0", parser["addon"]["version"])
+		self.assertEqual("2026.3.2", parser["addon"]["lastTestedNVDAVersion"])
 
 	def test_project_license_names_the_owner_and_gpl_identifier(self):
 		license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")

@@ -8,8 +8,8 @@ NVDA Network Optimizer is an NVDA add-on for inspecting and diagnosing network c
 
 ## Highlights
 
-- Run a quick, read-only check of network information and DNS responsiveness.
-- Test Cloudflare, Google Public DNS, and Quad9, then **suggest** the most responsive enabled IPv4 DNS service.
+- Run a quick, read-only check of network information, ping latency, and DNS responsiveness, or assign an NVDA Input Gesture to announce your current connection status at any time.
+- Test Cloudflare, Google Public DNS, Quad9, AdGuard DNS, and OpenDNS, then **suggest** the most responsive enabled IPv4 DNS service.
 - Choose the network connection yourself, review its current DNS servers, and confirm before any DNS change. The report retains results from before and after the operation.
 - Copy visible results or save them as a UTF-8 text file in a location you choose; reports are never uploaded automatically.
 - Keep potentially disruptive operations, such as Winsock reset, proxy reset, and ARP-cache clearing, separate with clear explanations, confirmation, and a Windows administrator prompt.
@@ -23,11 +23,11 @@ The add-on interface, metadata, and Help are available in English and Vietnamese
 
 ## Building
 
-Run `build_addon.ps1` in PowerShell from the project folder. It creates `NetworkOptimizer-1.3.3.nvda-addon`.
+Run `build_addon.ps1` in PowerShell from the project folder. It creates `NetworkOptimizer-1.4.0.nvda-addon`.
 
 ## Installation
 
-Open the `.nvda-addon` file, accept the installation in NVDA, and restart NVDA if requested. The add-on targets NVDA 2026.1.
+Open the `.nvda-addon` file, accept the installation in NVDA, and restart NVDA if requested. The add-on targets NVDA 2026.1 through 2026.3.2.
 
 ## Automatic updates
 
@@ -39,7 +39,7 @@ A locally installed test package cannot receive a Store-managed update until thi
 
 In NVDA, open **Preferences → Settings → Network Optimization and Diagnostics**. From this page, you can:
 
-- Enable or disable the DNS assistant and select Cloudflare, Google Public DNS, and/or Quad9 for testing and suggestions.
+- Enable or disable the DNS assistant and select Cloudflare, Google Public DNS, Quad9, AdGuard DNS, and/or OpenDNS for testing and suggestions.
 - Show or hide the maintenance, advanced, and stronger repair task groups to keep the interface focused on the features you need.
 - Show or hide the shortcut in **Tools**. If it is hidden, you can still open this settings page through **Preferences → Settings** or assign a gesture to “Open Network Optimization and Diagnostics settings” in Input Gestures.
 

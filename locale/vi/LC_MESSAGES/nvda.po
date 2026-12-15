@@ -4,7 +4,7 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: networkOptimizer 1.3.2\n"
+"Project-Id-Version: networkOptimizer 1.4.0\n"
 "PO-Revision-Date: 2026-08-13 00:00+0700\n"
 "Last-Translator: Võ Duy Khánh\n"
 "Language-Team: Vietnamese\n"
@@ -388,3 +388,90 @@ msgstr "Tác vụ đã chạy nhưng không thể xác minh kết quả."
 
 msgid "Task did not complete."
 msgstr "Tác vụ không hoàn tất."
+
+msgid "AdGuard DNS"
+msgstr "AdGuard DNS"
+
+msgid "OpenDNS"
+msgstr "OpenDNS"
+
+msgid "Basic: Ping and latency check (safe; makes no changes)"
+msgstr "Cơ bản: Kiểm tra Ping và độ trễ (an toàn, không thay đổi)"
+
+msgid "Measure round-trip latency and packet loss to your default gateway and public internet servers (1.1.1.1 and 8.8.8.8). No settings are changed."
+msgstr "Đo độ trễ phản hồi và tỷ lệ mất gói tin tới cổng mạng mặc định và máy chủ Internet công cộng (1.1.1.1 và 8.8.8.8). Không thay đổi cài đặt."
+
+msgid "Measure and allow &AdGuard DNS (94.140.14.14, ad and tracker blocking)"
+msgstr "Đo và cho phép &AdGuard DNS (94.140.14.14, chặn quảng cáo và theo dõi)"
+
+msgid "Measure and allow &OpenDNS (208.67.222.222)"
+msgstr "Đo và cho phép &OpenDNS (208.67.222.222)"
+
+msgid "Announce current network connection status"
+msgstr "Đọc trạng thái kết nối mạng hiện tại"
+
+msgid "Checking connection status..."
+msgstr "Đang kiểm tra trạng thái kết nối..."
+
+msgid "No active IPv4 network connection found."
+msgstr "Không tìm thấy kết nối mạng IPv4 nào đang hoạt động."
+
+msgid "IPv4 {}"
+msgstr "IPv4 {}"
+
+msgid "IPv6: "
+msgstr "IPv6: "
+
+msgid "IPv6 {}"
+msgstr "IPv6 {}"
+
+msgid "Gateway {}"
+msgstr "Cổng mạng {}"
+
+msgid "DNS {}"
+msgstr "DNS {}"
+
+msgid "Internet route active"
+msgstr "Đường truyền Internet đang hoạt động"
+
+msgid "No default gateway"
+msgstr "Không có cổng mạng mặc định"
+
+msgid "{} active connections"
+msgstr "{} kết nối đang hoạt động"
+
+msgid "Measuring ping and latency. Please wait..."
+msgstr "Đang đo Ping và độ trễ. Vui lòng đợi..."
+
+msgid "Measuring ping and latency."
+msgstr "Đang đo Ping và độ trễ."
+
+msgid "Default gateway ({})"
+msgstr "Cổng mạng mặc định ({})"
+
+msgid "Cloudflare DNS"
+msgstr "Cloudflare DNS"
+
+msgid "PING AND LATENCY REPORT"
+msgstr "BÁO CÁO KIỂM TRA PING VÀ ĐỘ TRỄ"
+
+msgid "no reply (100% loss)"
+msgstr "không phản hồi (mất 100%)"
+
+msgid "average {} ms"
+msgstr "trung bình {} ms"
+
+msgid "{}% packet loss"
+msgstr "mất {}% gói tin"
+
+msgid "received"
+msgstr "đã nhận"
+
+msgid "No valid IPv4 targets were found to measure."
+msgstr "Không tìm thấy địa chỉ IPv4 hợp lệ để đo."
+
+msgid "Ping check complete."
+msgstr "Đã hoàn tất kiểm tra Ping."
+
+msgid " AdGuard DNS filters ads and trackers and may block some domain names."
+msgstr " AdGuard DNS có bộ lọc quảng cáo và theo dõi, có thể chặn một số tên miền."

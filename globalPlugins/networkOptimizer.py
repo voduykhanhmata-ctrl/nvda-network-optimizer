@@ -36,6 +36,8 @@ CONFIG_SPEC = {
 	"dnsCloudflare": "boolean(default=True)",
 	"dnsGoogle": "boolean(default=True)",
 	"dnsQuad9": "boolean(default=True)",
+	"dnsAdguard": "boolean(default=True)",
+	"dnsOpenDns": "boolean(default=True)",
 	"showMaintenance": "boolean(default=True)",
 	"showAdvanced": "boolean(default=False)",
 	"showStrongRepair": "boolean(default=False)",
@@ -46,6 +48,8 @@ DNS_PROVIDERS = (
 	("cloudflare", _("Cloudflare"), ("1.1.1.1", "1.0.0.1")),
 	("google", _("Google Public DNS"), ("8.8.8.8", "8.8.4.4")),
 	("quad9", _("Quad9"), ("9.9.9.9", "149.112.112.112")),
+	("adguard", _("AdGuard DNS"), ("94.140.14.14", "94.140.15.15")),
+	("opendns", _("OpenDNS"), ("208.67.222.222", "208.67.220.220")),
 )
 
 
@@ -65,6 +69,12 @@ ACTIONS = (
 		"diagnose",
 		_("Basic: Quick check (safe; makes no changes)"),
 		_("View active connections and TCP/proxy configuration, and measure the responsiveness of public DNS providers enabled in Settings. No settings are changed."),
+		"",
+	),
+	Action(
+		"pingCheck",
+		_("Basic: Ping and latency check (safe; makes no changes)"),
+		_("Measure round-trip latency and packet loss to your default gateway and public internet servers (1.1.1.1 and 8.8.8.8). No settings are changed."),
 		"",
 	),
 	Action(
@@ -119,6 +129,8 @@ PROVIDER_SETTING_BY_ID = {
 	"cloudflare": "dnsCloudflare",
 	"google": "dnsGoogle",
 	"quad9": "dnsQuad9",
+	"adguard": "dnsAdguard",
+	"opendns": "dnsOpenDns",
 }
 
 # Fixed probe: it uses Windows' DNS client cmdlet rather than ICMP ping, which is
@@ -147,6 +159,40 @@ $results = foreach ($server in $servers) {
 		} else { $null }
 	}
 }
+$results | ConvertTo-Json -Compress
+"""
+
+# Fixed ICMP ping probe using .NET Ping class so results are numeric and locale-independent.
+PING_BENCHMARK_COMMAND_TEMPLATE = r"""
+$ErrorActionPreference = 'Stop'
+$targets = @(__TARGETS__)
+$pinger = New-Object System.Net.NetworkInformation.Ping
+$results = foreach ($target in $targets) {
+	$rtts = @()
+	$sent = 4
+	foreach ($attempt in 1..$sent) {
+		try {
+			$reply = $pinger.Send($target, 1500)
+			if ($reply.Status -eq [System.Net.NetworkInformation.IPStatus]::Success) {
+				$rtts += [int]$reply.RoundtripTime
+			}
+		} catch {
+		}
+	}
+	$received = $rtts.Count
+	$loss = [math]::Round((($sent - $received) / $sent) * 100)
+	$avg = if ($received -gt 0) {
+		[math]::Round(($rtts | Measure-Object -Average).Average)
+	} else { $null }
+	[pscustomobject]@{
+		Target = $target
+		Sent = $sent
+		Received = $received
+		LossPercent = $loss
+		AverageMs = $avg
+	}
+}
+$pinger.Dispose()
 $results | ConvertTo-Json -Compress
 """
 
@@ -206,14 +252,15 @@ def _runProcess(argv, timeout=20):
 
 
 def _activeAdapters(require_verified=False):
-	"""Read connected IPv4 interfaces with a static PowerShell expression."""
+	"""Read connected IPv4/IPv6 interfaces with a static PowerShell expression."""
 	command = (
 		"@(" 
-		"Get-NetIPConfiguration | Where-Object {$_.IPv4Address} | ForEach-Object { "
+		"Get-NetIPConfiguration | Where-Object {$_.IPv4Address -or $_.IPv6Address} | ForEach-Object { "
 		"[pscustomobject]@{ "
 		"InterfaceIndex=$_.InterfaceIndex; "
 		"InterfaceAlias=$_.InterfaceAlias; "
 		"IPv4=@($_.IPv4Address | ForEach-Object {$_.IPAddress}) -join ', '; "
+		"IPv6=@($_.IPv6Address | ForEach-Object {$_.IPAddress}) -join ', '; "
 		"Gateway=@($_.IPv4DefaultGateway | ForEach-Object {$_.NextHop}) -join ', '; "
 		"Dns=@($_.DNSServer.ServerAddresses) -join ', '; "
 		"HasDefaultRoute=[bool]$_.IPv4DefaultGateway "
@@ -246,14 +293,15 @@ def _activeAdapters(require_verified=False):
 					"index": index,
 					"alias": alias,
 					"ipv4": str(item.get("IPv4") or "").strip(),
+					"ipv6": str(item.get("IPv6") or "").strip(),
 					"gateway": str(item.get("Gateway") or "").strip(),
 					"dns": str(item.get("Dns") or "").strip(),
 					"has_default_route": bool(item.get("HasDefaultRoute")),
 				}
 			)
-	# Interfaces with a default route are normally the ones novices expect to change.
+	# Interfaces with a default IPv4 route are normally the ones novices expect to change.
 	if require_verified:
-		interfaces = [interface for interface in interfaces if interface["has_default_route"]]
+		interfaces = [interface for interface in interfaces if interface["has_default_route"] and interface["ipv4"]]
 	if not interfaces:
 		return [] if require_verified else _activeAdaptersFromNetsh()
 	return sorted(interfaces, key=lambda interface: (not interface["has_default_route"], interface["alias"].lower()))
@@ -285,6 +333,7 @@ def _activeAdaptersFromNetsh():
 				"index": index,
 				"alias": alias,
 				"ipv4": "",
+				"ipv6": "",
 				"gateway": "",
 				"dns": ", ".join(dict.fromkeys(dns_servers)),
 				"has_default_route": False,
@@ -295,6 +344,8 @@ def _activeAdaptersFromNetsh():
 
 def _adapterLabel(adapter):
 	parts = [adapter["alias"], _("IPv4: ") + (adapter["ipv4"] or _("unavailable"))]
+	if adapter.get("ipv6"):
+		parts.append(_("IPv6: ") + adapter["ipv6"])
 	if adapter["dns"]:
 		parts.append(_("Current DNS: ") + adapter["dns"])
 	return " — ".join(parts)
@@ -345,6 +396,69 @@ def _measureDnsProviders(providers):
 		(identifier, name, servers, *measurements.get(servers[0], (None, 0)))
 		for identifier, name, servers in providers
 	]
+
+
+def _pingBenchmarkCommand(targets):
+	"""Build an ICMP ping probe from validated IPv4 targets; accepts no arbitrary text."""
+	valid_targets = [target for target in targets if re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", target)]
+	if not valid_targets:
+		raise ValueError("No valid IPv4 targets for ping measurement.")
+	joined = ", ".join("'{}'".format(target) for target in valid_targets)
+	return PING_BENCHMARK_COMMAND_TEMPLATE.replace("__TARGETS__", joined)
+
+
+def _measurePingTargets(targets):
+	"""Measure ICMP ping latency and packet loss for a list of (label, ip) pairs."""
+	valid = [(label, ip) for label, ip in targets if ip and re.fullmatch(r"(?:\d{1,3}\.){3}\d{1,3}", ip)]
+	if not valid:
+		return []
+	command = _pingBenchmarkCommand([ip for _label, ip in valid])
+	code, output = _runProcess(
+		["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+		timeout=30,
+	)
+	measurements = {}
+	if code == 0:
+		try:
+			data = json.loads(output)
+			if isinstance(data, dict):
+				data = [data]
+			for item in data if isinstance(data, list) else []:
+				target = str(item.get("Target") or "")
+				sent = int(item.get("Sent") or 4)
+				received = int(item.get("Received") or 0)
+				loss = int(item.get("LossPercent") if item.get("LossPercent") is not None else 100)
+				avg_ms = item.get("AverageMs")
+				measurements[target] = (sent, received, loss, int(avg_ms) if avg_ms is not None else None)
+		except (TypeError, ValueError):
+			pass
+	return [
+		(label, ip, *measurements.get(ip, (4, 0, 100, None)))
+		for label, ip in valid
+	]
+
+
+def _formatConnectionStatus(adapters):
+	"""Format a concise, screen-reader-friendly spoken summary of active connections."""
+	if not adapters:
+		return _("No active IPv4 network connection found.")
+	primary = adapters[0]
+	parts = [primary["alias"]]
+	if primary.get("ipv4"):
+		parts.append(_("IPv4 {}").format(primary["ipv4"]))
+	if primary.get("ipv6"):
+		parts.append(_("IPv6 {}").format(primary["ipv6"]))
+	if primary.get("gateway"):
+		parts.append(_("Gateway {}").format(primary["gateway"]))
+	if primary.get("dns"):
+		parts.append(_("DNS {}").format(primary["dns"]))
+	if primary.get("has_default_route"):
+		parts.append(_("Internet route active"))
+	else:
+		parts.append(_("No default gateway"))
+	if len(adapters) > 1:
+		parts.append(_("{} active connections").format(len(adapters)))
+	return ", ".join(parts) + "."
 
 
 def _trimOutput(output, limit=2500):
@@ -585,6 +699,16 @@ class NetworkOptimizerSettingsPanel(SettingsPanel):
 			_("Measure and allow &Quad9 (9.9.9.9, with security filtering)"),
 			"dnsQuad9",
 		)
+		self._dns_adguard = self._addCheckbox(
+			settingsSizer,
+			_("Measure and allow &AdGuard DNS (94.140.14.14, ad and tracker blocking)"),
+			"dnsAdguard",
+		)
+		self._dns_opendns = self._addCheckbox(
+			settingsSizer,
+			_("Measure and allow &OpenDNS (208.67.222.222)"),
+			"dnsOpenDns",
+		)
 
 		settingsSizer.Add(wx.StaticText(self, label=_("Task groups")), 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
 		self._show_maintenance = self._addCheckbox(
@@ -603,7 +727,13 @@ class NetworkOptimizerSettingsPanel(SettingsPanel):
 			"showStrongRepair",
 		)
 
-		self._dns_controls = (self._dns_cloudflare, self._dns_google, self._dns_quad9)
+		self._dns_controls = (
+			self._dns_cloudflare,
+			self._dns_google,
+			self._dns_quad9,
+			self._dns_adguard,
+			self._dns_opendns,
+		)
 		self._enable_dns_assistant.Bind(wx.EVT_CHECKBOX, self._onDnsAssistantChanged)
 		self._updateDnsControls()
 
@@ -640,6 +770,8 @@ class NetworkOptimizerSettingsPanel(SettingsPanel):
 		settings["dnsCloudflare"] = self._dns_cloudflare.IsChecked()
 		settings["dnsGoogle"] = self._dns_google.IsChecked()
 		settings["dnsQuad9"] = self._dns_quad9.IsChecked()
+		settings["dnsAdguard"] = self._dns_adguard.IsChecked()
+		settings["dnsOpenDns"] = self._dns_opendns.IsChecked()
 		settings["showMaintenance"] = self._show_maintenance.IsChecked()
 		settings["showAdvanced"] = self._show_advanced.IsChecked()
 		settings["showStrongRepair"] = self._show_strong_repair.IsChecked()
@@ -924,6 +1056,26 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		"""Exposed in NVDA Input Gestures for a direct Settings shortcut."""
 		self.openAddonSettings()
 
+	@scriptHandler.script(
+		description=_("Announce current network connection status"),
+		category=_("Network Optimizer and Diagnostics"),
+	)
+	def script_announceConnectionStatus(self, gesture):
+		"""Exposed in NVDA Input Gestures to speak connection status without opening a dialog."""
+		if self._terminated:
+			return
+		ui.message(_("Checking connection status..."))
+		threading.Thread(target=self._connectionStatusWorker, daemon=True).start()
+
+	def _connectionStatusWorker(self):
+		adapters = _activeAdapters(require_verified=False)
+		wx.CallAfter(self._completeConnectionStatus, _formatConnectionStatus(adapters))
+
+	def _completeConnectionStatus(self, summary):
+		if self._terminated:
+			return
+		ui.message(summary)
+
 	def dialogClosed(self, dialog):
 		if self._dialog is dialog:
 			self._dialog = None
@@ -934,6 +1086,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			return
 		if action.identifier == "diagnose":
 			self._startDiagnostics()
+		elif action.identifier == "pingCheck":
+			self._startPingCheck()
 		elif action.identifier == "fastDns":
 			self._startFastDns()
 		elif action.needsAdapter:
@@ -992,6 +1146,56 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 		if dialog:
 			dialog.showResult(report, _("Check complete."))
 		ui.message(_("Network check complete."))
+
+	def _startPingCheck(self):
+		self._setBusy(True, _("Measuring ping and latency. Please wait..."))
+		ui.message(_("Measuring ping and latency."))
+		threading.Thread(target=self._pingCheckWorker, daemon=True).start()
+
+	def _pingCheckWorker(self):
+		adapters = _activeAdapters(require_verified=True)
+		targets = []
+		seen_ips = set()
+		for adapter in adapters:
+			for gw in [item.strip() for item in adapter.get("gateway", "").split(",") if item.strip()]:
+				if gw not in seen_ips:
+					seen_ips.add(gw)
+					targets.append((_("Default gateway ({})").format(adapter["alias"]), gw))
+		for label, ip in ((_("Cloudflare DNS"), "1.1.1.1"), (_("Google Public DNS"), "8.8.8.8")):
+			if ip not in seen_ips:
+				seen_ips.add(ip)
+				targets.append((label, ip))
+
+		results = _measurePingTargets(targets)
+		lines = [_("PING AND LATENCY REPORT"), ""]
+		if results:
+			for label, ip, sent, received, loss, avg_ms in results:
+				if avg_ms is None:
+					lines.append("- {} ({}): {}".format(label, ip, _("no reply (100% loss)")))
+				else:
+					lines.append(
+						"- {} ({}): {}, {} ({}/{} {})".format(
+							label,
+							ip,
+							_("average {} ms").format(avg_ms),
+							_("{}% packet loss").format(loss),
+							received,
+							sent,
+							_("received"),
+						)
+					)
+		else:
+			lines.append(_("No valid IPv4 targets were found to measure."))
+		wx.CallAfter(self._completePingCheck, "\n".join(lines))
+
+	def _completePingCheck(self, report):
+		if self._terminated:
+			return
+		self._setBusy(False, _("Ping check complete."))
+		dialog = self._activeDialog()
+		if dialog:
+			dialog.showResult(report, _("Ping check complete."))
+		ui.message(_("Ping check complete."))
 
 	def _startFastDns(self):
 		providers = _configuredDnsProviders()
@@ -1094,6 +1298,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 			provider_note = ""
 			if provider_id == "quad9":
 				provider_note = _(" Quad9 provides security filtering and may block some domain names.")
+			elif provider_id == "adguard":
+				provider_note = _(" AdGuard DNS filters ads and trackers and may block some domain names.")
 			message = _(
 				"IPv4 DNS for connection '{adapter}' will be replaced with {provider}: {primary} and {secondary}. "
 				"Current DNS: {currentDns}. "

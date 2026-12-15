@@ -10,19 +10,19 @@
   <p><strong>Author:</strong> Võ Duy Khánh</p>
 
   <h2>Opening the add-on</h2>
-  <p>In NVDA, open the Tools menu and choose “Network Optimization and Diagnostics…”. Start with “Quick Check”; this task only reads information and does not change settings. To use a keyboard shortcut, assign a gesture to “Open Network Optimization and Diagnostics” in NVDA Input Gestures.</p>
+  <p>In NVDA, open the Tools menu and choose “Network Optimization and Diagnostics…”. Start with “Quick Check” or “Ping and latency check”; these tasks only read information and do not change settings. To use keyboard shortcuts, assign gestures to “Open Network Optimization and Diagnostics”, “Open Network Optimization and Diagnostics settings”, or “Announce current network connection status” in NVDA Input Gestures.</p>
 
   <h2>Automatic updates</h2>
   <p>After Network Optimizer is published in the official NVDA Add-on Store, NVDA can manage its updates securely using the stable add-on ID <code>networkOptimizer</code>. Open NVDA &gt; Preferences &gt; Settings &gt; Add-on Store, then set “Automatic updates” to “Update Automatically”. NVDA downloads compatible Store releases in the background and asks you to restart when an update is ready.</p>
   <p>A locally installed test package cannot receive a Store-managed update until this add-on and the newer version have been published in the Store. Network Optimizer does not include a separate downloader or silently install files from GitHub.</p>
 
   <h2>Customizing the add-on</h2>
-  <p>Open NVDA &gt; Preferences &gt; Settings, then select “Network Optimization and Diagnostics”. This page lets you enable or disable the DNS assistant, choose Cloudflare, Google Public DNS, and/or Quad9 for testing, and show or hide the Maintenance, Advanced, and Stronger Repair groups. Changing these check boxes only controls which features are shown; it never runs a network command automatically.</p>
+  <p>Open NVDA &gt; Preferences &gt; Settings, then select “Network Optimization and Diagnostics”. This page lets you enable or disable the DNS assistant, choose Cloudflare, Google Public DNS, Quad9, AdGuard DNS, and/or OpenDNS for testing, and show or hide the Maintenance, Advanced, and Stronger Repair groups. Changing these check boxes only controls which features are shown; it never runs a network command automatically.</p>
   <p>You can also open this page using the “Customize add-on” button in the add-on window, or assign a gesture to “Open Network Optimization and Diagnostics settings” in Input Gestures. If the Tools-menu item is hidden, the settings page remains available through Preferences &gt; Settings.</p>
 
   <h2>Automatically selecting DNS</h2>
-  <p>The add-on tests each enabled public DNS service — Cloudflare, Google Public DNS, and/or Quad9 — three times. It favors consistent responses before comparing response times, then asks you to choose a network connection and confirm before changing that connection’s IPv4 DNS servers.</p>
-  <p>Quad9 uses malicious-domain filtering, so it can occasionally block a legitimate website. The add-on reminds you of this when Quad9 is the recommended choice.</p>
+  <p>The add-on tests each enabled public DNS service — Cloudflare, Google Public DNS, Quad9, AdGuard DNS, and/or OpenDNS — three times. It favors consistent responses before comparing response times, then asks you to choose a network connection and confirm before changing that connection’s IPv4 DNS servers.</p>
+  <p>Quad9 and AdGuard DNS use domain filtering (for security or ad/tracker blocking), so they can occasionally block a legitimate website. The add-on reminds you of this when one of them is the recommended choice.</p>
   <p>Test results show the responsiveness of a DNS server from the current connection. They do not measure total Internet speed and do not guarantee faster downloads. The add-on never changes DNS automatically, does not disable IPv6, and does not modify a VPN unless you explicitly select the VPN connection. Depending on the network, Windows may still use IPv6 DNS or VPN DNS.</p>
   <p>Use “Restore Automatic DNS (DHCP)” to remove manually configured DNS servers and use the DNS supplied by your router or Internet provider again. This operation only restores DNS to DHCP; it does not change the IP address or gateway.</p>
 
